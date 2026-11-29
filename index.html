@@ -308,7 +308,7 @@ window.addEventListener('DOMContentLoaded',()=>{
    The publishable key below is meant to sit in a web page: it can only
    call the public read functions, every table is closed to it.
    ============================================================ */
-const DATA_SOURCE_DEFAULT = 'sheets';
+const DATA_SOURCE_DEFAULT = 'supabase';
 const SUPABASE_URL = 'https://neubnmwtxnsdzlhmvvkr.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_JCaPkfKq4nk5dqW_xYv9bw_EKs0JOau';
 const DATA_SOURCE = (()=>{
@@ -333,7 +333,7 @@ async function readData(sbFn, sbArgs, sheetUrl, signal){
   return await res.json();
 }
 // Small corner tag while testing, so it is obvious which source a page is showing.
-if(DATA_SOURCE==='supabase'){
+if(DATA_SOURCE==='supabase' && /[?&]source=/.test(location.search)){
   window.addEventListener('DOMContentLoaded',()=>{
     const t=document.createElement('div'); t.textContent='Data: Supabase (test)';
     t.style.cssText='position:fixed;left:10px;bottom:10px;z-index:99;font:700 11px Nunito,sans-serif;background:#1c2a1f;color:#a8d600;padding:5px 9px;border-radius:9px;opacity:.85;pointer-events:none';
