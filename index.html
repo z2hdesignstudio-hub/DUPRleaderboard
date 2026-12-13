@@ -811,6 +811,7 @@ function renderOverall(data){
   const minW=Number(data.minWeeks)||0;
   const rl=data.rules||null;
   const cols=hv?10:8;
+  const hiveOn=rl?(rl.minWeeks>0||(rl.missWeeks>0&&rl.missPoints>0)):(minW>0||all.some(p=>p.missedPoints<0));
 
   // Build table rows with separator at the cutoff. The line sits after the last player who is in the
   // cutoff (inCut); players below the minimum weeks stay in their points position, marked "N to qualify".
@@ -821,7 +822,10 @@ function renderOverall(data){
     return players.map((p,i)=>{
       const outside=i>lastIn;
       const sep=(i===sepAt)?`<tr class="lb-sep-row"><td colspan="${cols}"><div></div></td></tr>`:'';
-      const q=(minW>0&&p.qualified===false&&p.weeksToQualify>0)?`<span class="qtag">${p.weeksToQualify} to qualify</span>`:'';
+      const qs=[];
+      if(minW>0&&p.qualified===false&&p.weeksToQualify>0) qs.push(`${p.weeksToQualify} more week${p.weeksToQualify===1?'':'s'} needed for DNL eligibility`);
+      if(hiveOn&&p.weeksSincePlayed>=1) qs.push(`Last played: ${p.weeksSincePlayed} week${p.weeksSincePlayed===1?'':'s'} ago`);
+      const q=qs.length?`<span class="qtag">${qs.join(', ')}</span>`:'';
       const extra=hv?`<td>${p.weeksPlayed}</td>`:'';
       const mw=hv?(p.missedPoints<0?`<td class="mwcell">${p.missedPoints}<small>${p.missedWeeks} wk${p.missedWeeks===1?'':'s'} missed</small></td>`:'<td style="color:var(--muted)">0</td>'):'';
       return sep+`<tr data-name="${p.name.toLowerCase()}" class="${outside?'lb-outside':''}">
@@ -835,7 +839,7 @@ function renderOverall(data){
   };
 
   const head=`<thead><tr><th>Rank</th><th class="left">Name</th><th>Gender</th>
-    <th>Events</th>${hv?'<th>Weeks Played</th>':''}<th>Singles Won</th><th>Doubles Won</th><th>Bonus</th>${hv?'<th>Missed Weeks</th>':''}<th>Total Points</th></tr></thead>`;
+    <th>Events</th>${hv?'<th>Weeks Played</th>':''}<th>Singles Won</th><th>Doubles Won</th><th>Bonus</th>${hv?'<th>Lost Points</th>':''}<th>Total Points</th></tr></thead>`;
 
   let rulesBar='';
   if(rl){
