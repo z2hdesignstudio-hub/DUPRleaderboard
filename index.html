@@ -92,6 +92,10 @@ td input.pts.saved{border-color:var(--lime);}
 td input.pts.err{border-color:var(--pink);}
 
 /* gender badge (overall table, read-only) */
+.qtag{display:block;font-weight:700;font-size:.7rem;color:var(--muted);margin-top:1px;}
+.mwcell{color:#c0451d;font-weight:800;}
+.mwcell small{display:block;font-weight:700;font-size:.68rem;color:var(--muted);}
+.rules-bar{background:var(--surface-2,#eef3ee);border-radius:12px;padding:10px 14px;margin:0 0 14px;font-weight:700;font-size:.85rem;line-height:1.5;}
 .gbadge{display:inline-block;font-size:.7rem;font-weight:800;padding:3px 8px;
   border-radius:8px;vertical-align:middle;}
 .gbadge.F{background:#ffe1ef;color:var(--pink);}
@@ -801,33 +805,57 @@ function renderOverall(data){
 
   const mc=rank=>rank===1?'rank-medal':rank===2?'rank-silver':rank===3?'rank-bronze':'';
 
-  // Build table rows with separator at the cutoff
-  const buildRows=(players,cutoff)=>players.map((p,i)=>{
-    const outside=i>=cutoff;
-    const sep=(i===cutoff)?`<tr class="lb-sep-row"><td colspan="8"><div></div></td></tr>`:'';
-    return sep+`<tr data-name="${p.name.toLowerCase()}" class="${outside?'lb-outside':''}">
+  // HIVE rules on this season? (new fields come from Supabase; the Apps Script backup sends them too)
+  const all=data.girls.concat(data.boys);
+  const hv=all.some(p=>p.weeksPlayed!==undefined);
+  const minW=Number(data.minWeeks)||0;
+  const rl=data.rules||null;
+  const cols=hv?10:8;
+
+  // Build table rows with separator at the cutoff. The line sits after the last player who is in the
+  // cutoff (inCut); players below the minimum weeks stay in their points position, marked "N to qualify".
+  const buildRows=(players,cutoff)=>{
+    let lastIn=-1;
+    if(players.some(p=>typeof p.inCut==='boolean')) players.forEach((p,i)=>{ if(p.inCut) lastIn=i; }); else lastIn=cutoff-1;
+    const sepAt=(lastIn>=0&&lastIn+1<players.length)?lastIn+1:-1;
+    return players.map((p,i)=>{
+      const outside=i>lastIn;
+      const sep=(i===sepAt)?`<tr class="lb-sep-row"><td colspan="${cols}"><div></div></td></tr>`:'';
+      const q=(minW>0&&p.qualified===false&&p.weeksToQualify>0)?`<span class="qtag">${p.weeksToQualify} to qualify</span>`:'';
+      const extra=hv?`<td>${p.weeksPlayed}</td>`:'';
+      const mw=hv?(p.missedPoints<0?`<td class="mwcell">${p.missedPoints}<small>${p.missedWeeks} wk${p.missedWeeks===1?'':'s'} missed</small></td>`:'<td style="color:var(--muted)">0</td>'):'';
+      return sep+`<tr data-name="${p.name.toLowerCase()}" class="${outside?'lb-outside':''}">
       <td class="${mc(p.rank)}">${p.rank}</td>
-      <td class="left">${p.name}</td>
+      <td class="left">${p.name}${q}</td>
       <td><span class="gbadge ${p.gender}">${p.gender}</span></td>
-      <td>${p.eventsPlayed}</td><td>${p.singlesWon}</td><td>${p.doublesWon}</td>
-      <td>${p.bonusPoints}</td><td class="tot">${p.totalPoints}</td>
+      <td>${p.eventsPlayed}</td>${extra}<td>${p.singlesWon}</td><td>${p.doublesWon}</td>
+      <td>${p.bonusPoints}</td>${mw}<td class="tot">${p.totalPoints}</td>
     </tr>`;
-  }).join('');
+    }).join('');
+  };
 
   const head=`<thead><tr><th>Rank</th><th class="left">Name</th><th>Gender</th>
-    <th>Events</th><th>Singles Won</th><th>Doubles Won</th><th>Bonus</th><th>Total Points</th></tr></thead>`;
+    <th>Events</th>${hv?'<th>Weeks Played</th>':''}<th>Singles Won</th><th>Doubles Won</th><th>Bonus</th>${hv?'<th>Missed Weeks</th>':''}<th>Total Points</th></tr></thead>`;
+
+  let rulesBar='';
+  if(rl){
+    const parts=[];
+    if(rl.missWeeks>0&&rl.missPoints>0) parts.push(`Missing ${rl.missWeeks} week${rl.missWeeks===1?'':'s'} in a row takes ${rl.missPoints} point${rl.missPoints===1?'':'s'} off`);
+    if(rl.minWeeks>0) parts.push(`A player needs ${rl.minWeeks} weeks played to count for the cutoff`);
+    rulesBar=`<div class="rules-bar">HIVE rules: ${parts.length?parts.join('. ')+'.':'no deduction or minimum weeks switched on.'} Change them on Website 2.</div>`;
+  }
 
   const searchBar=`<div class="w4-search-wrap">
     <input class="w4-search" type="text" placeholder="Search player name…" oninput="filterW4Search(this.value)">
   </div>`;
 
-  document.getElementById('overallContent').innerHTML=pauseBar+searchBar+`
+  document.getElementById('overallContent').innerHTML=pauseBar+rulesBar+searchBar+`
     <div class="card gender-section">
-      <h2 class="gender-head girls">Queens - Top 12 will move to DNL</h2>
+      <h2 class="gender-head girls">Queens - Top ${gc} will move to DNL</h2>
       ${data.girls.length?'<div class="tscroll"><table>'+head+'<tbody id="girlsTbody">'+buildRows(data.girls,gc)+'</tbody></table></div>':'<div class="empty-msg">No Queens rankings yet.</div>'}
     </div>
     <div class="card gender-section">
-      <h2 class="gender-head boys">Kings - Top 36 will move to DNL</h2>
+      <h2 class="gender-head boys">Kings - Top ${bc} will move to DNL</h2>
       ${data.boys.length?'<div class="tscroll"><table>'+head+'<tbody id="boysTbody">'+buildRows(data.boys,bc)+'</tbody></table></div>':'<div class="empty-msg">No Kings rankings yet.</div>'}
     </div>`;
 }
